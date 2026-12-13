@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: inception-flap-scanner
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: GMGN_API_KEY
+        sync: false
+      - key: GMGN_PRIVATE_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        value: "@arbitrageinception"
+      - key: TELEGRAM_THREAD_ID
+        value: "103708"
+      - key: TELEGRAM_MIN_SCORE
+        value: "90"
+      - key: TELEGRAM_ONLY_SAFE
+        value: "true"
+      - key: POLL_INTERVAL_MS
+        value: "15000"
+      - key: MAX_CREATOR_LAUNCHES
+        value: "10"
+      - key: MAX_DEV_NONCE
+        value: "20"

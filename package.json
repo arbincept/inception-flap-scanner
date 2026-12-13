@@ -10,6 +10,7 @@
   "type": "module",
   "scripts": {
     "dev": "node -e \"console.log('\\x1b[35m\\n⚡ Inception Flap Scanner | Real-Time Bonding Curve Terminal\\x1b[0m\\x1b[33m\\n⭐ Support on GitHub: https://github.com/arbincept/inception-flap-scanner\\x1b[0m\\n')\" && vite",
+    "start": "node scripts/start-render.mjs",
     "build": "vite build",
     "test": "node --test tests/*.test.mjs",
     "lint": "oxlint",

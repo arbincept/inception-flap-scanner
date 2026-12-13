@@ -626,6 +626,13 @@ const flapProxy = () => ({
       }
     });
 
+    // Lightweight health check endpoint for Render / uptime monitors
+    server.middlewares.use('/health', (req, res) => {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ ok: true, service: 'inception-flap-scanner', ts: Date.now() }));
+    });
+
     // Modulo Esecuzione Swap CLI diretto
     server.middlewares.use('/api/gmgn/swap', (req, res) => {
       const urlObj = new URL(req.url, 'http://localhost');
