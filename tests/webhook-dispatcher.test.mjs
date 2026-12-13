@@ -30,12 +30,14 @@ test('buildPayload formats Telegram HTML alert with safe escaping and links', ()
     id: 'tg-public',
     type: 'telegram',
     chatId: '@ArbitrageInception',
+    messageThreadId: 42,
     botToken: '123:ABC',
     delayMs: 120000,
     active: true
   };
   const payload = buildPayload(sub, sampleAlert);
   assert.equal(payload.chat_id, '@ArbitrageInception');
+  assert.equal(payload.message_thread_id, 42);
   assert.equal(payload.parse_mode, 'HTML');
   assert.equal(payload.disable_web_page_preview, true);
   assert.match(payload.text, /🟢 SAFE/);

@@ -46,6 +46,7 @@ function loadSubscribers() {
         type: 'telegram',
         chatId: envChatId,
         botToken: envToken,
+        messageThreadId: process.env.TELEGRAM_THREAD_ID ? Number(process.env.TELEGRAM_THREAD_ID) : undefined,
         minScore: Number(process.env.TELEGRAM_MIN_SCORE || 0),
         delayMs: Number(process.env.TELEGRAM_DELAY_MS || 0),
         onlySafe: process.env.TELEGRAM_ONLY_SAFE === 'true',
@@ -97,12 +98,16 @@ export function buildPayload(sub, alertData) {
       lines.push(`<i>Delayed public preview (${delaySec}s) · Instant feed: @ArbitrageInception</i>`);
     }
 
-    return {
+    const payload = {
       chat_id: sub.chatId,
       text: lines.join('\n'),
       parse_mode: 'HTML',
       disable_web_page_preview: true
     };
+    if (sub.messageThreadId !== undefined && sub.messageThreadId !== null && sub.messageThreadId !== '') {
+      payload.message_thread_id = Number(sub.messageThreadId);
+    }
+    return payload;
   }
 
   if (sub.type === 'discord') {
