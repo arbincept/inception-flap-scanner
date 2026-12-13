@@ -49,6 +49,72 @@ The [demo recording](docs/scanner-demo.webm) shows the public feed, token select
 
 Browsing the dashboard does not require connecting a wallet. Screening results are heuristics and can be incomplete; they are not a manual contract audit.
 
+## Real-Time Webhook Feed (Self-Hosted & Managed B2B)
+
+Once a newly launched token passes **Phase 3 (ERC-1167 proxy & bytecode classification)** and **Phase 4 (developer cluster, funder tracing & social clone detection)**, the scanner can dispatch the complete audit payload in real time to any JSON webhook endpoint or Discord channel.
+
+### Live JSON Payload Example
+
+```json
+{
+  "event": "flap_token_full_audit",
+  "timestamp": 1797126633875,
+  "data": {
+    "token": "0x2657a014eba5e141ae0a6239ca23be777a6e7777",
+    "name": "首个自动做市销毁分裂发射台 · 羊来 (羊来)",
+    "symbol": "羊来",
+    "isSafe": true,
+    "score": 90,
+    "buyTax": 2,
+    "sellTax": 2,
+    "taxInnovation": "🔁 Standard Flap Proxy (0x024f1829...)",
+    "devClusterHistory": "✅ New deployer (10 TX)",
+    "funderText": "",
+    "pastScamsCount": 0,
+    "hasSocialClone": false,
+    "cloneWarning": null,
+    "webStatus": "No public socials",
+    "flags": ["NO_SOCIALS"],
+    "marketCapUsd": 0,
+    "liquidityUsd": 349.39235066813416,
+    "launchpadProgress": 0,
+    "socials": { "tg": null, "x": null, "web": null }
+  }
+}
+```
+
+### Self-Hosted Setup
+
+Create a local `subscribers.json` file in the project root (ignored by Git) to route full audits to your own webhook or Discord server:
+
+```json
+[
+  {
+    "id": "my_bot",
+    "name": "Trading Bot Webhook",
+    "type": "webhook",
+    "url": "https://your-endpoint.com/flap-alerts",
+    "active": true,
+    "minScore": 70
+  }
+]
+```
+
+Set `"type": "discord"` to automatically format alerts as color-coded Discord embeds.
+
+### Managed Live Webhook Feed (B2B)
+
+Building a trading bot, alpha group, or research desk and prefer not to maintain GMGN credentials, RPC nodes, or uptime infrastructure?
+
+| Feature | Self-Hosted (MIT) | Managed Live Feed (B2B) |
+| :--- | :--- | :--- |
+| **Full Audit Signals** (Proxy, Dev Cluster, Social Clones) | ✅ Included | ✅ Included |
+| **Custom `minScore` & Flag Filtering** | Manual config | ✅ Pre-configured per endpoint |
+| **Delivery Targets** (JSON Webhook / Discord Embeds) | Local instance | ✅ 24/7 Managed Push |
+| **API Keys, RPC & Server Maintenance** | Self-managed | ✅ Zero setup required |
+
+For dedicated B2B webhook access, custom filtering, or private Discord feed integration, reach out on **[Telegram](https://t.me/ArbitrageInception)** or sponsor via **[GitHub Sponsors](https://github.com/sponsors/Lukecele)**.
+
 ## Quick start
 
 ### Docker
@@ -94,6 +160,7 @@ See [tests](tests) for the security and telemetry checks.
 | [Scanner UI](src/components/Scanner.jsx) | Launch cards, feed updates, and token selection. |
 | [Token detail view](src/components/TokenDetailModal.jsx) | Token metrics and external research links. |
 | [Screening utilities](src/utils/security-auditor.js) | Automated screening helpers. |
+| [Webhook dispatcher](src/utils/webhook-dispatcher.js) | Asynchronous JSON and Discord embed delivery for completed token audits. |
 | [Vite server configuration](vite.config.js) | Provider proxy routes, GMGN integration, and local social-history storage. |
 
 The backend lives in Vite's development-server middleware. Run `npm run dev` for local development; the same process serves the UI and provider/API routes. A static `dist/` deployment alone does not provide those API routes. The Docker image starts this server on port `7860`, which is the runtime used by the Hugging Face Space.
