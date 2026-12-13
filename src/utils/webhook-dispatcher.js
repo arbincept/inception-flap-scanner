@@ -111,10 +111,14 @@ export function buildPayload(sub, alertData) {
       `<b>Flags:</b> ${escapeHtml(flagsText)}`
     ];
 
+    const swapUrl = isHexAddr
+      ? `https://arbitrage-inc.exchange/swap-all?tokenOut=${tokenAddr}${alertData.symbol ? `&symbol=${encodeURIComponent(alertData.symbol)}` : ''}`
+      : 'https://arbitrage-inc.exchange/swap-all';
+
     if (isHexAddr) {
       lines.push(
         '',
-        `<a href="https://bscscan.com/token/${tokenAddr}">BscScan</a> · <a href="https://flap.sh/bnb/${tokenAddr}">Flap.sh</a> · <a href="https://arbitrage-inc.exchange">Swap on Arb-Inc</a>`
+        `<a href="https://bscscan.com/token/${tokenAddr}">BscScan</a> · <a href="https://flap.sh/bnb/${tokenAddr}">Flap.sh</a> · <a href="${swapUrl}">Swap on Arb-Inc</a>`
       );
     }
 
@@ -129,6 +133,17 @@ export function buildPayload(sub, alertData) {
       parse_mode: 'HTML',
       disable_web_page_preview: true
     };
+    if (isHexAddr) {
+      payload.reply_markup = {
+        inline_keyboard: [
+          [{ text: '⚡ Swap on Arb-Inc', url: swapUrl }],
+          [
+            { text: '🔍 BscScan', url: `https://bscscan.com/token/${tokenAddr}` },
+            { text: '🦋 Flap.sh', url: `https://flap.sh/bnb/${tokenAddr}` }
+          ]
+        ]
+      };
+    }
     if (sub.messageThreadId !== undefined && sub.messageThreadId !== null && sub.messageThreadId !== '') {
       payload.message_thread_id = Number(sub.messageThreadId);
     }
