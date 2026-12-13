@@ -40,7 +40,8 @@ test('buildPayload formats Telegram HTML alert with safe escaping and links', ()
   assert.equal(payload.message_thread_id, 42);
   assert.equal(payload.parse_mode, 'HTML');
   assert.equal(payload.disable_web_page_preview, true);
-  assert.match(payload.text, /🟢 SAFE/);
+  assert.match(payload.text, /CLEAN AUDIT · DYOR/);
+  assert.match(payload.text, /Always DYOR/);
   assert.match(payload.text, /Test &lt;Token&gt; &amp; Co/);
   assert.match(payload.text, /arbitrage-inc\.exchange\/swap-all\?tokenOut=0x1234567890abcdef1234567890abcdef12345678/);
   assert.equal(payload.reply_markup.inline_keyboard.length, 1);

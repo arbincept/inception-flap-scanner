@@ -96,7 +96,9 @@ export function buildPayload(sub, alertData) {
   if (sub.type === 'telegram') {
     const tokenAddr = alertData.token || 'N/A';
     const isHexAddr = /^0x[a-fA-F0-9]{40}$/.test(tokenAddr);
-    const statusBadge = alertData.isSafe ? '🟢 SAFE' : '🚨 HIGH RISK';
+    const statusBadge = alertData.isSafe
+      ? (alertData.isOriginalContract ? '💎 RARE ORIGINAL CONTRACT · DYOR' : '✅ CLEAN AUDIT · DYOR')
+      : '🚨 HIGH RISK';
     const devInfo = `${alertData.devClusterHistory || 'N/A'} ${alertData.funderText ? `(${alertData.funderText})` : ''}`.trim();
     const flagsText = alertData.flags?.length ? alertData.flags.join(', ') : 'None';
 
@@ -105,10 +107,11 @@ export function buildPayload(sub, alertData) {
       `<b>Token:</b> ${escapeHtml(alertData.name || 'New Token Detected')}`,
       `<b>Contract:</b> <code>${escapeHtml(tokenAddr)}</code>`,
       `<b>Score:</b> ${escapeHtml(alertData.score ?? 'N/A')}/100 | <b>Tax:</b> ${escapeHtml(alertData.buyTax ?? '?')}% / ${escapeHtml(alertData.sellTax ?? '?')}%`,
-      `<b>Proxy:</b> ${escapeHtml(alertData.taxInnovation || 'N/A')}`,
+      `<b>Contract Type:</b> ${escapeHtml(alertData.taxInnovation || 'N/A')}`,
       `<b>Dev Cluster:</b> ${escapeHtml(devInfo)}`,
       `<b>Social Audit:</b> ${escapeHtml(alertData.webStatus || 'N/A')}`,
-      `<b>Flags:</b> ${escapeHtml(flagsText)}`
+      `<b>Flags:</b> ${escapeHtml(flagsText)}`,
+      `<i>⚠️ Automated on-chain check only — micro-caps carry high risk. Always DYOR.</i>`
     ];
 
     const swapParams = new URLSearchParams();
