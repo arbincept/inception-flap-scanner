@@ -111,7 +111,7 @@ export function buildPayload(sub, alertData) {
       `<b>Dev Cluster:</b> ${escapeHtml(devInfo)}`,
       `<b>Social Audit:</b> ${escapeHtml(alertData.webStatus || 'N/A')}`,
       `<b>Flags:</b> ${escapeHtml(flagsText)}`,
-      `<i>⚠️ Automated on-chain check only — micro-caps carry high risk. Always DYOR.</i>`
+      `<i>⚠️ Automated filter only — scams &amp; rugs can still slip through. Always verify the contract manually before trading (DYOR).</i>`
     ];
 
     const swapParams = new URLSearchParams();
