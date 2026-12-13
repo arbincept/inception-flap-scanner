@@ -115,10 +115,12 @@ export function buildPayload(sub, alertData) {
       ? `https://arbitrage-inc.exchange/swap-all?tokenOut=${tokenAddr}${alertData.symbol ? `&symbol=${encodeURIComponent(alertData.symbol)}` : ''}`
       : 'https://arbitrage-inc.exchange/swap-all';
 
+    const chartUrl = `https://dexscreener.com/bsc/${tokenAddr}`;
+
     if (isHexAddr) {
       lines.push(
         '',
-        `<a href="https://bscscan.com/token/${tokenAddr}">BscScan</a> · <a href="https://flap.sh/bnb/${tokenAddr}">Flap.sh</a> · <a href="${swapUrl}">Swap on Arb-Inc</a>`
+        `<a href="${chartUrl}">DexScreener</a> · <a href="https://flap.sh/bnb/${tokenAddr}">Flap.sh</a> · <a href="${swapUrl}">Swap on Arb-Inc</a>`
       );
     }
 
@@ -138,7 +140,7 @@ export function buildPayload(sub, alertData) {
         inline_keyboard: [
           [{ text: '⚡ Swap on Arb-Inc', url: swapUrl }],
           [
-            { text: '🔍 BscScan', url: `https://bscscan.com/token/${tokenAddr}` },
+            { text: '📈 DexScreener Chart', url: chartUrl },
             { text: '🦋 Flap.sh', url: `https://flap.sh/bnb/${tokenAddr}` }
           ]
         ]
