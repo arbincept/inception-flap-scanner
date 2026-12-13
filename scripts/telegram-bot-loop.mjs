@@ -74,13 +74,19 @@ async function pollOnce() {
     }
   }
 
-  const batch = fresh.slice(0, MAX_PER_POLL);
-  for (const t of batch) {
+  let sentCount = 0;
+  for (const t of fresh) {
+    if (sentCount >= MAX_PER_POLL) break;
     const addr = t.tokenAddress.toLowerCase();
     seen.add(addr);
     const alert = buildAlertFromLaunch(t);
+    if (!alert.isSafe || alert.score < 90) {
+      console.log(`[BotLoop] Filtered out ${alert.name} (safe=${alert.isSafe}, score=${alert.score}, tax=${alert.buyTax}/${alert.sellTax})`);
+      continue;
+    }
     await dispatchAlert(alert);
-    console.log(`[BotLoop] Sent ${alert.isSafe ? 'SAFE' : 'RISK'} ${alert.name} (${addr.slice(0, 10)}...) score=${alert.score}`);
+    sentCount += 1;
+    console.log(`[BotLoop] Sent CLEAN ${alert.name} (${addr.slice(0, 10)}...) score=${alert.score}`);
     await sleep(SEND_GAP_MS);
   }
 }
