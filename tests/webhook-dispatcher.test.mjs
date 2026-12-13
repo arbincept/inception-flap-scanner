@@ -42,10 +42,10 @@ test('buildPayload formats Telegram HTML alert with safe escaping and links', ()
   assert.equal(payload.disable_web_page_preview, true);
   assert.match(payload.text, /🟢 SAFE/);
   assert.match(payload.text, /Test &lt;Token&gt; &amp; Co/);
-  assert.match(payload.text, /dexscreener\.com\/bsc\/0x1234567890abcdef1234567890abcdef12345678/);
+  assert.match(payload.text, /gmgn\.ai\/bsc\/token\/0x1234567890abcdef1234567890abcdef12345678/);
   assert.match(payload.text, /arbitrage-inc\.exchange\/swap-all\?tokenOut=0x1234567890abcdef1234567890abcdef12345678/);
   assert.equal(payload.reply_markup.inline_keyboard[0][0].text, '⚡ Swap on Arb-Inc');
-  assert.equal(payload.reply_markup.inline_keyboard[1][0].text, '📈 DexScreener Chart');
+  assert.equal(payload.reply_markup.inline_keyboard[1][0].text, '📈 GMGN Chart');
   assert.match(payload.reply_markup.inline_keyboard[0][0].url, /swap-all\?tokenOut=0x1234567890abcdef1234567890abcdef12345678/);
   assert.match(payload.text, /Delayed public preview \(120s\)/);
 });
