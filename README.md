@@ -85,10 +85,20 @@ Once a newly launched token passes **Phase 3 (ERC-1167 proxy & bytecode classifi
 
 ### Self-Hosted Setup
 
-Create a local `subscribers.json` file in the project root (ignored by Git) to route full audits to your own webhook or Discord server:
+Create a local `subscribers.json` file in the project root (ignored by Git) to route full audits to your Telegram channel/group, custom JSON webhook, or Discord server:
 
 ```json
 [
+  {
+    "id": "arbinc_telegram",
+    "name": "Arbitrage Inception Telegram Feed",
+    "type": "telegram",
+    "chatId": "@ArbitrageInception",
+    "minScore": 0,
+    "delayMs": 120000,
+    "onlySafe": false,
+    "active": true
+  },
   {
     "id": "my_bot",
     "name": "Trading Bot Webhook",
@@ -100,7 +110,7 @@ Create a local `subscribers.json` file in the project root (ignored by Git) to r
 ]
 ```
 
-Set `"type": "discord"` to automatically format alerts as color-coded Discord embeds.
+For `"type": "telegram"`, set `TELEGRAM_BOT_TOKEN` in `.env` (or pass `"botToken"` per subscriber); use `"delayMs"` to run a delayed public preview channel alongside instant private feeds, and `"onlySafe": true` to filter out high-risk tokens. You can also configure a single Telegram feed directly via `.env` (`TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`) without creating `subscribers.json`. Set `"type": "discord"` to format alerts as color-coded Discord embeds.
 
 ### Managed Live Webhook Feed (B2B)
 
@@ -110,7 +120,7 @@ Building a trading bot, alpha group, or research desk and prefer not to maintain
 | :--- | :--- | :--- |
 | **Full Audit Signals** (Proxy, Dev Cluster, Social Clones) | ✅ Included | ✅ Included |
 | **Custom `minScore` & Flag Filtering** | Manual config | ✅ Pre-configured per endpoint |
-| **Delivery Targets** (JSON Webhook / Discord Embeds) | Local instance | ✅ 24/7 Managed Push |
+| **Delivery Targets** (Telegram / JSON Webhook / Discord) | Local instance | ✅ 24/7 Managed Push |
 | **API Keys, RPC & Server Maintenance** | Self-managed | ✅ Zero setup required |
 
 For dedicated B2B webhook access, custom filtering, or private Discord feed integration, reach out on **[Telegram](https://t.me/ArbitrageInception)** or sponsor via **[GitHub Sponsors](https://github.com/sponsors/Lukecele)**.
@@ -160,7 +170,7 @@ See [tests](tests) for the security and telemetry checks.
 | [Scanner UI](src/components/Scanner.jsx) | Launch cards, feed updates, and token selection. |
 | [Token detail view](src/components/TokenDetailModal.jsx) | Token metrics and external research links. |
 | [Screening utilities](src/utils/security-auditor.js) | Automated screening helpers. |
-| [Webhook dispatcher](src/utils/webhook-dispatcher.js) | Asynchronous JSON and Discord embed delivery for completed token audits. |
+| [Webhook dispatcher](src/utils/webhook-dispatcher.js) | Asynchronous Telegram HTML, JSON webhook, and Discord embed delivery for completed token audits. |
 | [Vite server configuration](vite.config.js) | Provider proxy routes, GMGN integration, and local social-history storage. |
 
 The backend lives in Vite's development-server middleware. Run `npm run dev` for local development; the same process serves the UI and provider/API routes. A static `dist/` deployment alone does not provide those API routes. The Docker image starts this server on port `7860`, which is the runtime used by the Hugging Face Space.

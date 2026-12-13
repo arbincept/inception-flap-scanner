@@ -3,18 +3,108 @@ import path from 'path';
 
 const SUBSCRIBERS_PATH = path.resolve(process.cwd(), 'subscribers.json');
 
-function loadSubscribers() {
-  try {
-    if (!fs.existsSync(SUBSCRIBERS_PATH)) return [];
-    const raw = fs.readFileSync(SUBSCRIBERS_PATH, 'utf-8');
-    return JSON.parse(raw).filter((sub) => sub.active && sub.url);
-  } catch (err) {
-    console.error('[Webhook] Errore lettura subscribers.json:', err.message);
-    return [];
-  }
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
-function buildPayload(sub, alertData) {
+function isValidSubscriber(sub) {
+  if (!sub || !sub.active) return false;
+  if (sub.type === 'telegram') {
+    const token = sub.botToken || process.env.TELEGRAM_BOT_TOKEN;
+    return Boolean(token && sub.chatId);
+  }
+  return Boolean(sub.url);
+}
+
+function loadSubscribers() {
+  const subs = [];
+  try {
+    if (fs.existsSync(SUBSCRIBERS_PATH)) {
+      const raw = fs.readFileSync(SUBSCRIBERS_PATH, 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        subs.push(...parsed.filter(isValidSubscriber));
+      }
+    }
+  } catch (err) {
+    console.error('[Webhook] Errore lettura subscribers.json:', err.message);
+  }
+
+  // Optional zero-file env fallback for a Telegram channel/group
+  const envToken = process.env.TELEGRAM_BOT_TOKEN;
+  const envChatId = process.env.TELEGRAM_CHAT_ID;
+  if (envToken && envChatId) {
+    const alreadyConfigured = subs.some(
+      (s) => s.type === 'telegram' && String(s.chatId) === String(envChatId)
+    );
+    if (!alreadyConfigured) {
+      subs.push({
+        id: 'env-telegram',
+        type: 'telegram',
+        chatId: envChatId,
+        botToken: envToken,
+        minScore: Number(process.env.TELEGRAM_MIN_SCORE || 0),
+        delayMs: Number(process.env.TELEGRAM_DELAY_MS || 0),
+        onlySafe: process.env.TELEGRAM_ONLY_SAFE === 'true',
+        active: true
+      });
+    }
+  }
+
+  return subs;
+}
+
+export function resolveTargetUrl(sub) {
+  if (sub.type === 'telegram') {
+    const token = sub.botToken || process.env.TELEGRAM_BOT_TOKEN;
+    if (!token) return null;
+    return `https://api.telegram.org/bot${token}/sendMessage`;
+  }
+  return sub.url || null;
+}
+
+export function buildPayload(sub, alertData) {
+  if (sub.type === 'telegram') {
+    const tokenAddr = alertData.token || 'N/A';
+    const isHexAddr = /^0x[a-fA-F0-9]{40}$/.test(tokenAddr);
+    const statusBadge = alertData.isSafe ? '🟢 SAFE' : '🚨 HIGH RISK';
+    const devInfo = `${alertData.devClusterHistory || 'N/A'} ${alertData.funderText ? `(${alertData.funderText})` : ''}`.trim();
+    const flagsText = alertData.flags?.length ? alertData.flags.join(', ') : 'None';
+
+    const lines = [
+      `${statusBadge} | <b>Flap Full Audit</b>`,
+      `<b>Token:</b> ${escapeHtml(alertData.name || 'New Token Detected')}`,
+      `<b>Contract:</b> <code>${escapeHtml(tokenAddr)}</code>`,
+      `<b>Score:</b> ${escapeHtml(alertData.score ?? 'N/A')}/100 | <b>Tax:</b> ${escapeHtml(alertData.buyTax ?? '?')}% / ${escapeHtml(alertData.sellTax ?? '?')}%`,
+      `<b>Proxy:</b> ${escapeHtml(alertData.taxInnovation || 'N/A')}`,
+      `<b>Dev Cluster:</b> ${escapeHtml(devInfo)}`,
+      `<b>Social Audit:</b> ${escapeHtml(alertData.webStatus || 'N/A')}`,
+      `<b>Flags:</b> ${escapeHtml(flagsText)}`
+    ];
+
+    if (isHexAddr) {
+      lines.push(
+        '',
+        `<a href="https://bscscan.com/token/${tokenAddr}">BscScan</a> · <a href="https://flap.sh/bnb/${tokenAddr}">Flap.sh</a> · <a href="https://arbitrage-inc.exchange">Swap on Arb-Inc</a>`
+      );
+    }
+
+    if ((sub.delayMs ?? 0) > 0) {
+      const delaySec = Math.round(sub.delayMs / 1000);
+      lines.push(`<i>Delayed public preview (${delaySec}s) · Instant feed: @ArbitrageInception</i>`);
+    }
+
+    return {
+      chat_id: sub.chatId,
+      text: lines.join('\n'),
+      parse_mode: 'HTML',
+      disable_web_page_preview: true
+    };
+  }
+
   if (sub.type === 'discord') {
     return {
       content: `${alertData.isSafe ? '🟢' : '🚨'} **Flap Full Audit** | \`${alertData.token || 'N/A'}\``,
@@ -44,28 +134,50 @@ function buildPayload(sub, alertData) {
   };
 }
 
-export async function dispatchAlert(alertData) {
-  const subscribers = loadSubscribers();
+async function sendToSubscriber(sub, alertData, fetchImpl = fetch) {
+  const targetUrl = resolveTargetUrl(sub);
+  if (!targetUrl) return;
+
+  const payload = buildPayload(sub, alertData);
+  try {
+    const res = await fetchImpl(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!res.ok) {
+      console.warn(`[Webhook] Fallito per ${sub.id}: HTTP ${res.status}`);
+    }
+  } catch (err) {
+    console.warn(`[Webhook] Errore invio a ${sub.id}: ${err.message}`);
+  }
+}
+
+export async function dispatchAlert(alertData, options = {}) {
+  const subscribers = options.subscribers ?? loadSubscribers();
   if (subscribers.length === 0) return;
 
-  const jobs = subscribers
-    .filter((sub) => (alertData.score ?? 100) >= (sub.minScore ?? 0))
-    .map(async (sub) => {
-      const payload = buildPayload(sub, alertData);
-      try {
-        const res = await fetch(sub.url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(5000)
-        });
-        if (!res.ok) {
-          console.warn(`[Webhook] Fallito per ${sub.id}: HTTP ${res.status}`);
-        }
-      } catch (err) {
-        console.warn(`[Webhook] Errore invio a ${sub.id}: ${err.message}`);
-      }
-    });
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const eligible = subscribers.filter((sub) => {
+    if (!isValidSubscriber(sub)) return false;
+    if ((alertData.score ?? 100) < (sub.minScore ?? 0)) return false;
+    if (sub.onlySafe && !alertData.isSafe) return false;
+    return true;
+  });
 
-  await Promise.allSettled(jobs);
+  const immediateJobs = [];
+  for (const sub of eligible) {
+    const delayMs = Number(sub.delayMs || 0);
+    if (delayMs > 0) {
+      const timer = setTimeout(() => {
+        void sendToSubscriber(sub, alertData, fetchImpl);
+      }, delayMs);
+      if (typeof timer.unref === 'function') timer.unref();
+    } else {
+      immediateJobs.push(sendToSubscriber(sub, alertData, fetchImpl));
+    }
+  }
+
+  await Promise.allSettled(immediateJobs);
 }
