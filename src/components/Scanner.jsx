@@ -233,6 +233,22 @@ const Scanner = () => {
         return t;
       }).sort((a, b) => (b.createdTimestamp || 0) - (a.createdTimestamp || 0));
     });
+
+    fetch("/api/webhook/dispatch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...rawToken,
+        createdTimestamp,
+        hasSocialClone,
+        cloneWarning,
+        taxInnovation,
+        devClusterHistory,
+        funderText,
+        pastScamsCount,
+        webStatus: rawToken.isStealth ? "No public socials" : (cloneWarning || "✅ Verified socials")
+      })
+    }).catch(() => {});
   };
 
   const fetchLiveLaunches = async () => {

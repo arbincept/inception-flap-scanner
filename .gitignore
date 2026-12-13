@@ -39,3 +39,4 @@ dist-ssr
 .aider*
 .aider
 .env*.local
+subscribers.json

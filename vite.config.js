@@ -6,6 +6,9 @@ import fs from 'fs';
 import crypto from 'crypto';
 import os from 'os';
 import path from 'path';
+import { dispatchAlert } from './src/utils/webhook-dispatcher.js';
+
+const dispatchedTokens = new Set();
 
 const resolveGmgnCredentials = () => {
   let apiKey = process.env.GMGN_API_KEY;
@@ -219,6 +222,83 @@ const flapProxy = () => ({
     });
 
     // Endpoint dei Lanci (Filtrati i token storici completed vecchio stile)
+    server.middlewares.use('/api/webhook/dispatch', (req, res) => {
+      if (req.method !== 'POST') {
+        res.statusCode = 405;
+        res.end(JSON.stringify({ error: 'Method not allowed' }));
+        return;
+      }
+      let body = '';
+      req.on('data', chunk => { body += chunk; });
+      req.on('end', () => {
+        try {
+          const t = JSON.parse(body);
+          const addr = t.tokenAddress?.toLowerCase();
+          if (!addr || dispatchedTokens.has(addr)) {
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ skipped: true, reason: 'duplicate' }));
+            return;
+          }
+
+          const ageSec = Math.floor(Date.now() / 1000) - (t.createdTimestamp || 0);
+          if (ageSec > 600) {
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ skipped: true, reason: 'too_old' }));
+            return;
+          }
+
+          dispatchedTokens.add(addr);
+
+          const flags = [];
+          if (t.isHoneypot) flags.push("HONEYPOT");
+          if (t.hasSocialClone) flags.push("SOCIAL_CLONE");
+          if (t.taxInnovation?.includes("Suspicious")) flags.push("CUSTOM_PROXY_SUSPICIOUS");
+          if ((t.pastScamsCount || 0) > 20) flags.push("SCAM_CLUSTER_OR_SERIAL_DEV");
+          else if ((t.pastScamsCount || 0) > 10) flags.push("SERIAL_DEPLOYER");
+          if (t.isStealth) flags.push("NO_SOCIALS");
+
+          let score = 100;
+          if (t.isHoneypot) score -= 50;
+          if (t.hasSocialClone) score -= 35;
+          if (flags.includes("CUSTOM_PROXY_SUSPICIOUS")) score -= 30;
+          if ((t.pastScamsCount || 0) > 20) score -= 35;
+          else if ((t.pastScamsCount || 0) > 10) score -= 15;
+          if (t.isStealth) score -= 10;
+          score = Math.max(0, score);
+
+          const isSafe = !t.isHoneypot && !t.hasSocialClone && !flags.includes("CUSTOM_PROXY_SUSPICIOUS") && (t.pastScamsCount || 0) <= 20;
+
+          dispatchAlert({
+            token: t.tokenAddress,
+            name: `${t.tokenName || "Unknown"} (${t.tokenSymbol || "?"})`,
+            symbol: t.tokenSymbol,
+            isSafe,
+            score,
+            buyTax: t.buyTax,
+            sellTax: t.sellTax,
+            taxInnovation: t.taxInnovation,
+            devClusterHistory: t.devClusterHistory,
+            funderText: t.funderText,
+            pastScamsCount: t.pastScamsCount,
+            hasSocialClone: t.hasSocialClone,
+            cloneWarning: t.cloneWarning,
+            webStatus: t.webStatus,
+            flags,
+            marketCapUsd: t.marketCapUsd,
+            liquidityUsd: t.liquidityUsd,
+            launchpadProgress: t.launchpadProgress,
+            socials: { tg: t.tgUrl, x: t.xUrl, web: t.websiteUrl }
+          }).catch(() => {});
+
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: true, dispatched: addr, score, isSafe }));
+        } catch (err) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ error: err.message }));
+        }
+      });
+    });
+
     server.middlewares.use('/api/gmgn/launches', async (req, res) => {
       try {
         let OpenApiClient;
