@@ -369,7 +369,10 @@ const flapProxy = () => ({
               webStatus: isStealth ? "No public socials" : "✅ Verified socials",
               block: 0, timestamp, isHistorical: false,
               kolCount: item.renowned_count || 0, smartMoneyCount: item.smart_degen_count || 0, whaleCount: 0, sniperCount: item.sniper_count || 0,
-              creatorCreatedCount: item.creator_created_count || 0, liquidityUsd: item.liquidity || 0, marketCapUsd: item.usd_market_cap || 0,
+              creatorCreatedCount: item.creator_created_count || 0, liquidityUsd: Number(item.liquidity || 0), marketCapUsd: Number(item.usd_market_cap || 0),
+              volumeUsd: Number(item.volume ?? item.volume_1h ?? item.volume_24h ?? item.volume_5m ?? item.usd_volume ?? 0),
+              buysCount: Number(item.buys ?? item.buys_1h ?? item.swaps ?? 0),
+              holderCount: Number(item.holder_count ?? item.holders ?? 0),
               isHoneypot: item.is_honeypot === 'yes', launchpadProgress: item.launchpad_progress || 0,
               creatorHoldRate: item.creator_hold_rate || 0, top10HolderRate: item.top_10_holder_rate || 0
             });

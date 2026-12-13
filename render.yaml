@@ -25,6 +25,8 @@ services:
         value: "90"
       - key: TELEGRAM_ONLY_SAFE
         value: "true"
+      - key: TELEGRAM_MIN_VOLUME_USD
+        value: "100"
       - key: POLL_INTERVAL_MS
         value: "15000"
       - key: MAX_CREATOR_LAUNCHES

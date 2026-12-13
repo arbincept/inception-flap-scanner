@@ -12,6 +12,7 @@ const SEND_GAP_MS = Number(process.env.TELEGRAM_SEND_GAP_MS || 3500);
 const MAX_PER_POLL = Number(process.env.MAX_ALERTS_PER_POLL || 3);
 const MAX_CREATOR_LAUNCHES = Number(process.env.MAX_CREATOR_LAUNCHES || 10);
 const MAX_DEV_NONCE = Number(process.env.MAX_DEV_NONCE || 20);
+const MIN_VOLUME_USD = Number(process.env.TELEGRAM_MIN_VOLUME_USD || 100);
 
 const bscProvider = new ethers.JsonRpcProvider('https://bsc-rpc.publicnode.com');
 const seen = new Set();
@@ -209,25 +210,35 @@ async function pollOnce() {
   for (const t of fresh) {
     if (sentCount >= MAX_PER_POLL) break;
     const addr = t.tokenAddress.toLowerCase();
+    const volumeUsd = Number(t.volumeUsd || 0);
+    const liquidityUsd = Number(t.liquidityUsd || 0);
+    const effectiveActivityUsd = Math.max(volumeUsd, liquidityUsd);
+
+    // Exclude zero-buy bot spam launches until they reach at least MIN_VOLUME_USD ($100).
+    // Keep them out of `seen` while within MAX_AGE_SEC so genuine launches are alerted as soon as real buys arrive.
+    if (effectiveActivityUsd < MIN_VOLUME_USD) {
+      continue;
+    }
+
     seen.add(addr);
     const alert = await buildAlertFromLaunch(t);
     if (!alert.isSafe || alert.score < 90) {
       console.log(
-        `[BotLoop] Filtered out ${alert.name} (safe=${alert.isSafe}, score=${alert.score}, flags=${alert.flags.join('|') || 'none'})`
+        `[BotLoop] Filtered out ${alert.name} (safe=${alert.isSafe}, score=${alert.score}, vol=$${effectiveActivityUsd.toFixed(0)}, flags=${alert.flags.join('|') || 'none'})`
       );
       continue;
     }
     await dispatchAlert(alert);
     sentCount += 1;
     console.log(
-      `[BotLoop] Sent ${alert.isOriginalContract ? 'ORIGINAL' : 'CLEAN'} ${alert.name} (${addr.slice(0, 10)}...) score=${alert.score} | ${alert.taxInnovation}`
+      `[BotLoop] Sent ${alert.isOriginalContract ? 'ORIGINAL' : 'CLEAN'} ${alert.name} (${addr.slice(0, 10)}...) score=${alert.score} vol=$${effectiveActivityUsd.toFixed(0)} | ${alert.taxInnovation}`
     );
     await sleep(SEND_GAP_MS);
   }
 }
 
 console.log(
-  `[BotLoop] Live Flap Scanner Telegram loop started (poll=${POLL_MS}ms, maxAge=${MAX_AGE_SEC}s, maxLaunches=${MAX_CREATOR_LAUNCHES}, maxDevNonce=${MAX_DEV_NONCE})`
+  `[BotLoop] Live Flap Scanner Telegram loop started (poll=${POLL_MS}ms, maxAge=${MAX_AGE_SEC}s, minVol=$${MIN_VOLUME_USD}, maxLaunches=${MAX_CREATOR_LAUNCHES}, maxDevNonce=${MAX_DEV_NONCE})`
 );
 await pollOnce();
 setInterval(() => {
