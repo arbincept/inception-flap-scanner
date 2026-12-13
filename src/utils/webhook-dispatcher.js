@@ -2,6 +2,29 @@ import fs from 'fs';
 import path from 'path';
 
 const SUBSCRIBERS_PATH = path.resolve(process.cwd(), 'subscribers.json');
+const ENV_PATH = path.resolve(process.cwd(), '.env');
+
+function readLocalEnv() {
+  const vars = {};
+  try {
+    if (!fs.existsSync(ENV_PATH)) return vars;
+    const raw = fs.readFileSync(ENV_PATH, 'utf-8');
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const idx = trimmed.indexOf('=');
+      if (idx <= 0) continue;
+      const key = trimmed.slice(0, idx).trim();
+      const val = trimmed.slice(idx + 1).trim().replace(/^["']|["']$/g, '');
+      vars[key] = val;
+    }
+  } catch (_) {}
+  return vars;
+}
+
+function getEnvVar(name, localEnv) {
+  return process.env[name] || localEnv?.[name] || '';
+}
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -10,23 +33,24 @@ export function escapeHtml(value) {
     .replace(/>/g, '&gt;');
 }
 
-function isValidSubscriber(sub) {
+function isValidSubscriber(sub, localEnv) {
   if (!sub || !sub.active) return false;
   if (sub.type === 'telegram') {
-    const token = sub.botToken || process.env.TELEGRAM_BOT_TOKEN;
+    const token = sub.botToken || getEnvVar('TELEGRAM_BOT_TOKEN', localEnv);
     return Boolean(token && sub.chatId);
   }
   return Boolean(sub.url);
 }
 
 function loadSubscribers() {
+  const localEnv = readLocalEnv();
   const subs = [];
   try {
     if (fs.existsSync(SUBSCRIBERS_PATH)) {
       const raw = fs.readFileSync(SUBSCRIBERS_PATH, 'utf-8');
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        subs.push(...parsed.filter(isValidSubscriber));
+        subs.push(...parsed.filter((s) => isValidSubscriber(s, localEnv)));
       }
     }
   } catch (err) {
@@ -34,22 +58,23 @@ function loadSubscribers() {
   }
 
   // Optional zero-file env fallback for a Telegram channel/group
-  const envToken = process.env.TELEGRAM_BOT_TOKEN;
-  const envChatId = process.env.TELEGRAM_CHAT_ID;
+  const envToken = getEnvVar('TELEGRAM_BOT_TOKEN', localEnv);
+  const envChatId = getEnvVar('TELEGRAM_CHAT_ID', localEnv);
   if (envToken && envChatId) {
     const alreadyConfigured = subs.some(
       (s) => s.type === 'telegram' && String(s.chatId) === String(envChatId)
     );
     if (!alreadyConfigured) {
+      const threadRaw = getEnvVar('TELEGRAM_THREAD_ID', localEnv);
       subs.push({
         id: 'env-telegram',
         type: 'telegram',
         chatId: envChatId,
         botToken: envToken,
-        messageThreadId: process.env.TELEGRAM_THREAD_ID ? Number(process.env.TELEGRAM_THREAD_ID) : undefined,
-        minScore: Number(process.env.TELEGRAM_MIN_SCORE || 0),
-        delayMs: Number(process.env.TELEGRAM_DELAY_MS || 0),
-        onlySafe: process.env.TELEGRAM_ONLY_SAFE === 'true',
+        messageThreadId: threadRaw ? Number(threadRaw) : undefined,
+        minScore: Number(getEnvVar('TELEGRAM_MIN_SCORE', localEnv) || 0),
+        delayMs: Number(getEnvVar('TELEGRAM_DELAY_MS', localEnv) || 0),
+        onlySafe: getEnvVar('TELEGRAM_ONLY_SAFE', localEnv) === 'true',
         active: true
       });
     }
@@ -58,9 +83,9 @@ function loadSubscribers() {
   return subs;
 }
 
-export function resolveTargetUrl(sub) {
+export function resolveTargetUrl(sub, localEnv) {
   if (sub.type === 'telegram') {
-    const token = sub.botToken || process.env.TELEGRAM_BOT_TOKEN;
+    const token = sub.botToken || getEnvVar('TELEGRAM_BOT_TOKEN', localEnv);
     if (!token) return null;
     return `https://api.telegram.org/bot${token}/sendMessage`;
   }
@@ -139,8 +164,8 @@ export function buildPayload(sub, alertData) {
   };
 }
 
-async function sendToSubscriber(sub, alertData, fetchImpl = fetch) {
-  const targetUrl = resolveTargetUrl(sub);
+async function sendToSubscriber(sub, alertData, fetchImpl = fetch, localEnv = undefined) {
+  const targetUrl = resolveTargetUrl(sub, localEnv);
   if (!targetUrl) return;
 
   const payload = buildPayload(sub, alertData);
@@ -160,12 +185,13 @@ async function sendToSubscriber(sub, alertData, fetchImpl = fetch) {
 }
 
 export async function dispatchAlert(alertData, options = {}) {
+  const localEnv = options.subscribers ? undefined : readLocalEnv();
   const subscribers = options.subscribers ?? loadSubscribers();
   if (subscribers.length === 0) return;
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const eligible = subscribers.filter((sub) => {
-    if (!isValidSubscriber(sub)) return false;
+    if (!isValidSubscriber(sub, localEnv)) return false;
     if ((alertData.score ?? 100) < (sub.minScore ?? 0)) return false;
     if (sub.onlySafe && !alertData.isSafe) return false;
     return true;
@@ -176,11 +202,11 @@ export async function dispatchAlert(alertData, options = {}) {
     const delayMs = Number(sub.delayMs || 0);
     if (delayMs > 0) {
       const timer = setTimeout(() => {
-        void sendToSubscriber(sub, alertData, fetchImpl);
+        void sendToSubscriber(sub, alertData, fetchImpl, localEnv);
       }, delayMs);
       if (typeof timer.unref === 'function') timer.unref();
     } else {
-      immediateJobs.push(sendToSubscriber(sub, alertData, fetchImpl));
+      immediateJobs.push(sendToSubscriber(sub, alertData, fetchImpl, localEnv));
     }
   }
 
