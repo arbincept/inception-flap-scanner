@@ -111,8 +111,12 @@ export function buildPayload(sub, alertData) {
       `<b>Flags:</b> ${escapeHtml(flagsText)}`
     ];
 
+    const swapParams = new URLSearchParams();
+    if (isHexAddr) swapParams.set('tokenOut', tokenAddr);
+    if (alertData.symbol) swapParams.set('symbol', alertData.symbol);
+    if (alertData.logo && /^https:\/\//i.test(alertData.logo)) swapParams.set('logo', alertData.logo);
     const swapUrl = isHexAddr
-      ? `https://arbitrage-inc.exchange/swap-all?tokenOut=${tokenAddr}${alertData.symbol ? `&symbol=${encodeURIComponent(alertData.symbol)}` : ''}`
+      ? `https://arbitrage-inc.exchange/swap-all?${swapParams.toString()}`
       : 'https://arbitrage-inc.exchange/swap-all';
 
     const chartUrl = `https://dexscreener.com/bsc/${tokenAddr}`;

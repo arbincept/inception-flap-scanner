@@ -30,6 +30,7 @@ function buildAlertFromLaunch(t) {
     token: t.tokenAddress,
     name: `${t.tokenName || 'Unknown'} (${t.tokenSymbol || '?'})`,
     symbol: t.tokenSymbol,
+    logo: t.realLogo || '',
     isSafe,
     score,
     buyTax: t.buyTax ?? 0,
