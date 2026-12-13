@@ -119,12 +119,10 @@ export function buildPayload(sub, alertData) {
       ? `https://arbitrage-inc.exchange/swap-all?${swapParams.toString()}`
       : 'https://arbitrage-inc.exchange/swap-all';
 
-    const chartUrl = `https://gmgn.ai/bsc/token/${tokenAddr}`;
-
     if (isHexAddr) {
       lines.push(
         '',
-        `<a href="${chartUrl}">GMGN Chart</a> · <a href="https://flap.sh/bnb/${tokenAddr}">Flap.sh</a> · <a href="${swapUrl}">Swap on Arb-Inc</a>`
+        `<a href="${swapUrl}">⚡ Swap on Arb-Inc (0.5% routed)</a>`
       );
     }
 
@@ -142,11 +140,7 @@ export function buildPayload(sub, alertData) {
     if (isHexAddr) {
       payload.reply_markup = {
         inline_keyboard: [
-          [{ text: '⚡ Swap on Arb-Inc', url: swapUrl }],
-          [
-            { text: '📈 GMGN Chart', url: chartUrl },
-            { text: '🦋 Flap.sh', url: `https://flap.sh/bnb/${tokenAddr}` }
-          ]
+          [{ text: '⚡ Swap on Arb-Inc', url: swapUrl }]
         ]
       };
     }
